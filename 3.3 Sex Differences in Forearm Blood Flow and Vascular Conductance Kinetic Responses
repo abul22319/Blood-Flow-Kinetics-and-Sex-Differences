@@ -1,0 +1,89 @@
+library(readxl)
+library(purrr)
+library(effectsize)
+library(dplyr)
+
+####---- Organize Data
+monoexponential_data_ABedits <- read_excel("/Volumes/Alex HCRL/Kinetics Sex Diff Manuscript/Masterfile.xlsx")
+file_path <- "/Volumes/Alex HCRL/Kinetics Sex Diff Manuscript/Masterfile.xlsx"
+sheets <- c("ABS FBF", "REL FBF", "ABS FVC", "REL FVC")
+data_list <- map(sheets, ~ read_excel(file_path, sheet = .x))
+names(data_list) <- sheets
+##########################
+data_list[["ABS FBF"]]
+data_list [["REL FBF"]]
+data_list[["ABS FVC"]]
+data_list[["REL FVC"]]
+##########################
+# Process Rel FBF data
+abs_fbf_summary <- data_list[["REL FVC"]] %>% #REPLACE HERE
+group_by(Sex) %>%
+summarise(
+mean_Beta = mean(Beta, na.rm = TRUE),
+sd_Beta = sd(Beta, na.rm = TRUE),
+mean_Tau = mean(Tau, na.rm = TRUE),
+sd_Tau = sd(Tau, na.rm = TRUE),
+mean_TD = mean(TD, na.rm = TRUE),
+sd_TD = sd(TD, na.rm = TRUE),
+mean_MRT = mean(MRT, na.rm = TRUE),
+sd_MRT = sd(MRT, na.rm = TRUE) # <-- Rsq rows removed
+)
+abs_fbf_summary
+
+vars <- c("Beta", "Tau", "TD", "MRT") 
+#Run both tests for each variable
+library(dplyr)
+library(effectsize)
+
+test_results <- lapply(vars, function(var) {
+# Extract data by sex
+male_vals <- data_list[["REL FVC"]] %>% #REPLACE HERE
+filter(Sex == "Male") %>%
+pull(var)
+female_vals <- data_list[["REL FVC"]] %>% #REPLACE HERE
+filter(Sex == "Female") %>%
+pull(var)
+
+# Sample sizes
+n_male <- length(male_vals)
+n_female <- length(female_vals)
+n_total <- n_male + n_female
+
+# z-scores
+z_male <- scale(male_vals)
+z_female <- scale(female_vals)
+mean_z_male <- mean(z_male)
+mean_z_female <- mean(z_female)
+
+# normality tests
+shapiro_male <- shapiro.test(male_vals)$p.value
+shapiro_female <- shapiro.test(female_vals)$p.value
+
+# t-test, Wilcoxon test, Cohen's d
+t_res <- t.test(male_vals, female_vals)
+w_res <- wilcox.test(male_vals, female_vals, exact = FALSE, correct = FALSE)
+d_res <- cohens_d(male_vals, female_vals)
+
+# Wilcoxon statistic 
+W <- w_res$statistic
+mean_W <- n_male * n_female / 2
+sd_W <- sqrt(n_male * n_female * (n_total + 1) / 12)
+# Convert to z-score
+z_wilcox <- (W - mean_W) / sd_W
+# Effect size r = Z / sqrt(N)
+r_effect <- as.numeric(z_wilcox / sqrt(n_total))
+
+# Output of results
+data.frame(
+Variable = var,
+n_male = n_male,
+n_female = n_female,
+Shapiro_Male_p = shapiro_male,
+Shapiro_Female_p = shapiro_female,
+t_p_value = t_res$p.value,
+wilcox_p_value = w_res$p.value,
+cohens_d = d_res$Cohens_d,
+r_effect = r_effect
+)
+}) %>% bind_rows()
+test_results
