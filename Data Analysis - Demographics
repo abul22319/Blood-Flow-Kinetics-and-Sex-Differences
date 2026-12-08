@@ -1,0 +1,19 @@
+## Section 1: Demographics 
+# Load libraries 
+library(readxl)
+#Load Data
+Subject_Demographics <- read_excel("/Volumes/Alex HCRL/Kinetics Sex Diff Manuscript/Subject Demographics.xlsx")
+view(Subject_Demographics)
+# Means 
+aggregate(cbind(AGE, Height, Weight, BMI, SBP, DBP, MVC, FLM, TBLM) ~ Sex,
+data = Subject_Demographics, FUN = mean)
+# SDs
+aggregate(cbind(AGE, Height, Weight, BMI, SBP, DBP, MVC, FLM, TBLM) ~ Sex,
+data = Subject_Demographics, FUN = sd)
+#Normality
+sapply(vars, function(v) tapply(Subject_Demographics[[v]], Subject_Demographics$Sex, function(x) shapiro.test(x)$p.value))
+#not normally distributed: F$AGE: F$SBP; F$FLM
+#t tests
+sapply(vars, function(v) t.test(Subject_Demographics[[v]] ~ Subject_Demographics$Sex)$p.value)
+#Wilcoxon Tests
+sapply(vars, function(v) wilcox.test(Subject_Demographics[[v]] ~ Subject_Demographics$Sex)$p.value)
